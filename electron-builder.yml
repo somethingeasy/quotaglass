@@ -1,0 +1,49 @@
+appId: app.quotaglass
+productName: QuotaGlass
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - assets/**
+  - package.json
+asar: true
+compression: maximum
+electronLanguages: [zh-CN, en-US]
+win:
+  target:
+    - { target: nsis, arch: [x64] }
+    - { target: portable, arch: [x64] }
+  icon: build/icon.ico
+  requestedExecutionLevel: asInvoker
+  # Set to false when cross-building from Linux without wine (skips rcedit/signing of the exe).
+  signAndEditExecutable: true
+  artifactName: QuotaGlass-${version}-${arch}-${target}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: QuotaGlass
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  installerLanguages: [zh_CN, en_US]
+  language: "2052"
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  artifactName: QuotaGlass-Setup-${version}-${arch}.${ext}
+portable:
+  artifactName: QuotaGlass-${version}-${arch}-portable.${ext}
+mac:
+  target: [dmg, zip]
+  category: public.app-category.utilities
+  icon: build/icon.png
+  extendInfo:
+    LSUIElement: true
+linux:
+  target: [AppImage, deb]
+  category: Utility
+  icon: build/icon.png
+  maintainer: QuotaGlass contributors <28917589+somethingeasy@users.noreply.github.com>
+  syncDesktopName: true
