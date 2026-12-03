@@ -181,7 +181,7 @@ function WebLogin({ id, state, t, title, help, extra }: { id: 'deepseek' | 'grok
   };
   const kind = expired ? 'bad' : signedIn || open ? 'ok' : undefined;
   const statusKey = open ? 'settings.web.status.progress' : expired ? 'settings.web.status.expired' : signedIn ? 'settings.web.status.in' : 'settings.web.status.out';
-  const name = browser.name ?? 'Chrome / Edge';
+  const name = browser.name ?? 'Edge / Chrome';
   return (
     <div className="web-login">
       <div className="web-login-head">
@@ -269,7 +269,7 @@ function WebLogin({ id, state, t, title, help, extra }: { id: 'deepseek' | 'grok
 function BrowserLine({ state, t }: { state: AppState; t: TFn }) {
   return (
     <Field label={t('settings.web.browserPath')} hint={state.browser.found ? `${t('settings.web.browserFound', { name: state.browser.name ?? '' })} · ${t('settings.web.browserPath.hint')}` : t('settings.web.browserPath.hint')}>
-      <TextOption value={state.settings.browserPath} placeholder={state.browser.path ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'} onCommit={(browserPath) => void api().saveSettings({ browserPath })} />
+      <TextOption value={state.settings.browserPath} placeholder={state.browser.path ?? 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'} onCommit={(browserPath) => void api().saveSettings({ browserPath })} />
     </Field>
   );
 }

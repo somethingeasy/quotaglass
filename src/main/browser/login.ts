@@ -27,7 +27,7 @@ export interface LoginHandle {
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
- * Opens the sign-in page in a real Chrome / Edge window with its own temporary profile and polls it over CDP
+ * Opens the sign-in page in a real Edge (or Chrome) window with its own temporary profile and polls it over CDP
  * until the session shows up. The user does the sign-in (and any Cloudflare check) in that window; the window
  * is closed as soon as the secret has been read, and the profile directory is deleted.
  */

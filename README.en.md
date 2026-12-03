@@ -20,7 +20,7 @@ If the build fails with `Cannot create symbolic link`, run PowerShell as Adminis
 
 Grok sits behind Cloudflare, and Cloudflare's "Verifying you are human" check never completes inside an Electron window, so sign-in happens in your **real Chrome / Edge**:
 
-1. Click **Sign in with browser** (home card or Settings). The app finds Chrome, then Edge, then Brave (or the path you set), and starts it itself with a **temporary profile** and `--remote-debugging-port=0` (loopback only), opening the grok.com or platform.deepseek.com sign-in page.
+1. Click **Sign in with browser** (home card or Settings). The app finds Edge first, then Chrome, then Brave (or the path you set), and starts it itself with a **temporary profile** and `--remote-debugging-port=0` (loopback only), opening the grok.com or platform.deepseek.com sign-in page.
 2. You sign in and pass any verification in that window. The app polls it over the Chrome DevTools Protocol: **DeepSeek** reads `localStorage.userToken`; **Grok** reads the cookies (including HttpOnly `sso` / `cf_clearance`) and the real user agent.
 3. As soon as the session appears the window is closed and the profile deleted. Token / cookies / user agent are stored encrypted with `safeStorage` (DPAPI on Windows). Status: signed out, signing in, signed in, **session expired, sign in again**.
 

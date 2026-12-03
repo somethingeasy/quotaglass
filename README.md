@@ -86,7 +86,7 @@ gh repo create quotaglass --public --source . --remote origin --push   # 需要�
 **做法**：登录改在**你电脑上真实的 Chrome / Edge** 里完成，人机验证由真实浏览器通过：
 
 1. 点 **“用浏览器登录”**（首页卡片、或 设置 → DeepSeek / Grok 区块）。
-2. 应用按 Chrome → Edge → Brave 的顺序找已安装的浏览器（设置里可手填 `chrome.exe` / `msedge.exe` 路径），**自己启动它**：独立的**临时用户目录**（`--user-data-dir=%TEMP%\quotaglass-profile-…`）+ `--remote-debugging-port=0`（仅本机回环、端口随机、只在这个窗口存活期间存在），直接打开 grok.com / platform.deepseek.com 的登录页。你什么都不用手动配置。
+2. 应用按 Edge → Chrome → Brave 的顺序找已安装的浏览器（设置里可手填 `chrome.exe` / `msedge.exe` 路径），**自己启动它**：独立的**临时用户目录**（`--user-data-dir=%TEMP%\quotaglass-profile-…`）+ `--remote-debugging-port=0`（仅本机回环、端口随机、只在这个窗口存活期间存在），直接打开 grok.com / platform.deepseek.com 的登录页。你什么都不用手动配置。
 3. 你在那个窗口里登录、通过人机验证。应用通过 Chrome DevTools Protocol 轮询：
    * **DeepSeek**：读该页 `localStorage.userToken`；
    * **Grok**：读浏览器的 Cookie（`Storage.getCookies`，**包含 HttpOnly** 的 `sso`、`cf_clearance`）和真实的 User-Agent（`Browser.getVersion`）。
@@ -323,7 +323,7 @@ DISPLAY=:1 WINEDEBUG=-all npx electron-builder --win nsis --x64 --publish never
 
 ```
 src/main/        主进程：index.ts(窗口/托盘/通知) manager.ts alertService.ts platform.ts autostart.ts store.ts providers/
-src/main/browser/ 浏览器登录：locate.ts(找 Chrome/Edge) cdp.ts(最小 CDP 客户端) login.ts(启动+轮询) session.ts(读/写会话、无头刷新)
+src/main/browser/ 浏览器登录：locate.ts(找 Edge/Chrome) cdp.ts(最小 CDP 客户端) login.ts(启动+轮询) session.ts(读/写会话、无头刷新)
 src/main/grokScrape.ts  与驱动方式无关的 Grok 仪表盘抓取；web.ts 内嵌窗口兜底
 src/shared/      纯逻辑与类型：alerts.ts(阈值状态机) alertText.ts catalog.ts(指标目录/设置迁移) i18n.ts types.ts sessionImport.ts(粘贴识别)
 src/renderer/    React UI：App.tsx components/(Card Settings …)
