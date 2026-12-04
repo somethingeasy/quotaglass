@@ -26,6 +26,7 @@ import { findBrowser, type BrowserInfo } from './browser/locate';
 import { loginProfileDir, loginWithBrowser, removeLoginProfile, type LoginHandle } from './browser/login';
 import { probeDeepSeek, probeGrok } from './browser/session';
 import { sites } from './sites';
+import { inQuietHours, msUntilQuietEnd } from '../shared/schedule';
 import { chromeUserAgent } from './ua';
 import { detectSession } from '../shared/sessionImport';
 import type { BrowserWindow } from 'electron';
@@ -54,6 +55,7 @@ export class Manager {
   );
   private listeners = new Set<Listener>();
   private timer: NodeJS.Timeout | null = null;
+  private quietTimer: NodeJS.Timeout | undefined;
   private inflight = new Map<ProviderId, Promise<void>>();
 
   constructor(
@@ -290,8 +292,30 @@ export class Manager {
 
   private schedule() {
     if (this.timer) clearInterval(this.timer);
+    if (this.quietTimer) clearTimeout(this.quietTimer);
+    this.quietTimer = undefined;
     const ms = Math.max(1, this.settings.refreshMinutes) * 60_000;
-    this.timer = setInterval(() => void this.refreshAll(), ms);
+    this.timer = setInterval(() => this.autoRefresh(), ms);
+    this.armQuietEnd();
+  }
+
+  /** Scheduled / system-triggered refresh: skipped during quiet hours. Manual refreshes call refreshAll directly. */
+  autoRefresh() {
+    if (inQuietHours()) {
+      this.armQuietEnd();
+      return Promise.resolve();
+    }
+    return this.refreshAll();
+  }
+
+  /** When quiet hours end, catch up once so the morning does not start with data up to a full interval old. */
+  private armQuietEnd() {
+    const wait = msUntilQuietEnd();
+    if (wait <= 0 || this.quietTimer) return;
+    this.quietTimer = setTimeout(() => {
+      this.quietTimer = undefined;
+      void this.refreshAll();
+    }, wait + 1000);
   }
 
   stale(maxAgeMs: number) {

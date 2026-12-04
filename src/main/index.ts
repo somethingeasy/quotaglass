@@ -303,7 +303,7 @@ if (!app.requestSingleInstanceLock()) {
       }
     });
     nativeTheme.on('updated', () => win?.webContents.send('state', manager.getState()));
-    powerMonitor.on('resume', () => setTimeout(() => void manager.refreshAll(), 3000));
+    powerMonitor.on('resume', () => setTimeout(() => void manager.autoRefresh(), 3000));
     manager.start();
   });
   app.on('window-all-closed', () => undefined);

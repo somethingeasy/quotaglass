@@ -460,8 +460,9 @@ export function Settings({ state, t, lang }: { state: AppState; t: TFn; lang: La
           <Toggle on={s.autoLaunch} onChange={(autoLaunch) => set({ autoLaunch })} label={t('settings.autoLaunch')} />
         </Line>
         <Line label={t('settings.refresh')}>
-          <Segmented value={String(s.refreshMinutes)} options={['5', '10', '30', '60'].map((m) => ({ v: m, label: t('settings.refresh.min', { n: m }) }))} onChange={(m) => set({ refreshMinutes: Number(m) })} />
+          <Segmented value={String(s.refreshMinutes)} options={[10, 30, 60, 120, 240].map((m) => ({ v: String(m), label: m >= 60 ? t('settings.refresh.hour', { n: m / 60 }) : t('settings.refresh.min', { n: m }) }))} onChange={(m) => set({ refreshMinutes: Number(m) })} />
         </Line>
+        <p className="field-hint">{t('settings.refresh.quiet')}</p>
         <Line label={t('settings.glass')}>
           <input className="range" type="range" min={0} max={100} value={s.glass} onChange={(e) => set({ glass: Number(e.target.value) })} />
         </Line>
