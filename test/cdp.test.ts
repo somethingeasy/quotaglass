@@ -5,7 +5,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 // @ts-expect-error plain ESM helper without types
 import { startFakeSite } from '../scripts/fake-site.mjs';
-import { Browser, closeAllBrowsers } from '../src/main/browser/cdp';
+import { Browser, closeAllBrowsers, launchArgs } from '../src/main/browser/cdp';
 import { findBrowser } from '../src/main/browser/locate';
 import { loginProfileDir, loginWithBrowser, removeLoginProfile } from '../src/main/browser/login';
 import { grokDashboardViaBrowser, probeDeepSeek, probeGrok } from '../src/main/browser/session';
@@ -44,26 +44,14 @@ describe('real browser over CDP, against the local stand-in site', { skip }, () 
     assert.doesNotMatch(g.browserLoginUrl, /mwbv/);
   });
 
-  it('the interactive login window does not advertise automation (navigator.webdriver is false)', async () => {
-    await ready;
-    let seen: unknown = 'unset';
-    const { done } = loginWithBrowser({
-      exe: found!.path,
-      url: s.grok.signInUrl,
-      extraArgs: [...extraArgs, '--headless=new'],
-      pollMs: 150,
-      timeoutMs: 20_000,
-      probe: async (b) => {
-        const page = await b.firstPage();
-        seen = await page.evaluate('navigator.webdriver');
-        return { secret: 'x' };
-      },
-    });
-    assert.equal((await done).ok, true);
-    assert.equal(seen, false);
-    const plain = await Browser.launch({ exe: found!.path, headless: true, extraArgs });
-    assert.equal(await (await plain.firstPage()).evaluate('navigator.webdriver'), true);
-    await plain.close();
+  it('the login window is launched without any flag that hides automation', () => {
+    for (const platform of ['win32', 'linux', 'darwin'] as const) {
+      const args = launchArgs({ exe: 'x', url: 'https://grok.com/' }, 'P', platform);
+      assert.ok(args.includes('--user-data-dir=P') && args.includes('--remote-debugging-port=0'));
+      assert.equal(args.at(-1), 'https://grok.com/');
+      assert.equal(args.some((a) => /AutomationControlled|enable-automation|disable-blink-features|--headless/.test(a)), false);
+      assert.equal(args.includes('--use-mock-keychain'), platform !== 'win32');
+    }
   });
 
   it('a persistent profile keeps its cookies between launches and is removed on sign-out', async () => {

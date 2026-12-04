@@ -18,11 +18,15 @@ If the build fails with `Cannot create symbolic link`, run PowerShell as Adminis
 
 ## How sign-in and data work
 
-Grok sits behind Cloudflare, and Cloudflare's "Verifying you are human" check never completes inside an Electron window, so sign-in happens in your **real Chrome / Edge**:
+Grok sits behind Cloudflare, and its "Verifying you are human" check never completes inside an Electron window.
 
-1. Click **Sign in with browser** (home card or Settings). The app finds Edge first, then Chrome, then Brave (or the path you set), and starts it itself with a **persistent profile** under the app data folder (`browser-profiles/<service>`, kept between sign-ins, deleted on sign-out) with `--disable-blink-features=AutomationControlled` and `--remote-debugging-port=0` (loopback only), opening the grok.com or platform.deepseek.com sign-in page.
+**Recommended for Grok: paste the cookies.** A browser started by the app with a debugging port is not always let through either (one Windows user got Cloudflare's "Sorry, you have been blocked"). The reliable path: open your **normal Edge** (no app involvement), sign in to grok.com, press F12 → Application → Cookies → `https://grok.com`, copy the value of `sso` (and `cf_clearance` if present), and paste it into Settings → Grok (one `sso=value` per line, or just the sso value; "Copy as cURL" also saves the User-Agent that `cf_clearance` is bound to). The browser sign-in below is an **optional attempt** that may still hit Cloudflare.
+
+Optional browser sign-in, in your **real Edge / Chrome**:
+
+1. Click **Sign in with browser** (home card or Settings). The app finds Edge first, then Chrome, then Brave (or the path you set), and starts it itself with a **persistent profile** under the app data folder (`browser-profiles/<service>`, kept between sign-ins, deleted on sign-out) and `--remote-debugging-port=0` (loopback only), opening the grok.com or platform.deepseek.com sign-in page.
 2. You sign in and pass any verification in that window. The app polls it over the Chrome DevTools Protocol: **DeepSeek** reads `localStorage.userToken`; **Grok** reads the cookies (including HttpOnly `sso` / `cf_clearance`) and the real user agent.
-3. As soon as the session appears the window is closed and the profile deleted. Token / cookies / user agent are stored encrypted with `safeStorage` (DPAPI on Windows). Status: signed out, signing in, signed in, **session expired, sign in again**.
+3. As soon as the session appears the window is closed (the profile is kept until sign-out). No flag that hides automation is passed: `--disable-blink-features=AutomationControlled` made Edge show an "unsupported command-line flag" banner and Cloudflare block the page. Token / cookies / user agent are stored encrypted with `safeStorage` (DPAPI on Windows). Status: signed out, signing in, signed in, **session expired, sign in again**.
 
 * **DeepSeek** data: plain HTTPS calls with the token to the console's internal JSON endpoints (no browser needed); an official API key is a balance-only fallback.
 * **Grok** data: a headless copy of the same Chrome / Edge opens `grok.com/dashboard` with the saved cookies and user agent (DOM parsing plus in-page `/rest/*` calls). If Cloudflare challenges it again, the card says the session expired and you sign in again. Keep the grok.com UI language on English.

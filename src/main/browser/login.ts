@@ -58,7 +58,7 @@ export function loginWithBrowser(spec: BrowserLoginSpec): { handle: LoginHandle;
   const done = (async (): Promise<BrowserLoginResult> => {
     let b: Browser;
     try {
-      b = await Browser.launch({ exe: spec.exe, url: spec.url, extraArgs: spec.extraArgs, userDataDir: spec.userDataDir, hideAutomation: true });
+      b = await Browser.launch({ exe: spec.exe, url: spec.url, extraArgs: spec.extraArgs, userDataDir: spec.userDataDir });
     } catch (e) {
       return { ok: false, message: `start-failed: ${(e as Error).message}` };
     }

@@ -43,11 +43,7 @@ export interface LaunchOptions {
   startupTimeoutMs?: number;
   /** Reuse this profile directory (created if missing) and keep it after close. Without it a throw-away profile is used and deleted. */
   userDataDir?: string;
-  /** Interactive sign-in: stop the page from advertising automation (navigator.webdriver is true whenever a debugging port is open). */
-  hideAutomation?: boolean;
 }
-
-export const HIDE_AUTOMATION_ARGS = ['--disable-blink-features=AutomationControlled'];
 
 export interface TargetInfo {
   targetId: string;
@@ -175,6 +171,28 @@ export class Page {
   }
 }
 
+/**
+ * Command line for a debuggable browser. Keep this list short: Chromium shows a yellow "unsupported command-line
+ * flag" banner for some switches, and Cloudflare treats browsers that hide automation (for example
+ * `--disable-blink-features=AutomationControlled`) as hostile, so nothing here tries to disguise the browser.
+ */
+export function launchArgs(opts: LaunchOptions, profileDir: string, platform: NodeJS.Platform = process.platform): string[] {
+  return [
+    `--user-data-dir=${profileDir}`,
+    '--remote-debugging-port=0',
+    '--remote-allow-origins=*',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-sync',
+    '--disable-default-apps',
+    // credential-store switches only matter off Windows (Linux keyring / macOS keychain prompts)
+    ...(platform === 'win32' ? [] : ['--password-store=basic', '--use-mock-keychain']),
+    ...(opts.headless ? ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio'] : ['--window-size=1000,820']),
+    ...(opts.extraArgs ?? []),
+    opts.url ?? 'about:blank',
+  ];
+}
+
 export class Browser {
   private pages = new Map<string, Page>();
   closedByUser = false;
@@ -206,21 +224,7 @@ export class Browser {
       fs.rmSync(path.join(profileDir, 'DevToolsActivePort'), { force: true });
     }
     const dropProfile = () => (persistent ? Promise.resolve() : rmProfile(profileDir));
-    const args = [
-      `--user-data-dir=${profileDir}`,
-      '--remote-debugging-port=0',
-      '--remote-allow-origins=*',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-sync',
-      '--disable-default-apps',
-      '--password-store=basic',
-      '--use-mock-keychain',
-      ...(opts.headless ? ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio'] : ['--window-size=1000,820']),
-      ...(opts.hideAutomation && !opts.headless ? HIDE_AUTOMATION_ARGS : []),
-      ...(opts.extraArgs ?? []),
-      opts.url ?? 'about:blank',
-    ];
+    const args = launchArgs(opts, profileDir);
     const child = spawn(opts.exe, args, { stdio: 'ignore', windowsHide: !!opts.headless });
     let spawnError: Error | null = null;
     child.on('error', (e) => (spawnError = e));

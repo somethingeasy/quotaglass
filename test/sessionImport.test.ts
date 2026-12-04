@@ -67,6 +67,20 @@ describe('Grok paste detection', () => {
     assert.equal(a.expirationDate, 1900000000);
     assert.equal(b.sameSite, 'no_restriction');
   });
+  it('accepts the sso (and cf_clearance) cookies pasted one per line, or a lone sso token', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzZXNzaW9uIjoiYWJjIn0.c2lnbmF0dXJl';
+    const two = detectGrok(`sso=${jwt}\ncf_clearance=CLEAR`);
+    assert.equal(two.ok, true);
+    assert.deepEqual(
+      (JSON.parse(two.secret ?? '[]') as { name: string; value: string }[]).map((c) => [c.name, c.value]),
+      [['sso', jwt], ['cf_clearance', 'CLEAR']],
+    );
+    assert.equal(two.hasClearance, true);
+    const lone = detectGrok(`  "${jwt}"  `);
+    assert.equal(lone.ok, true);
+    assert.equal((JSON.parse(lone.secret ?? '[]') as { name: string }[])[0].name, 'sso');
+    assert.equal(detectGrok('some-random-token-without-structure-1234567890').ok, false);
+  });
   it('needs the sso cookie and explains what is missing', () => {
     const d = detectGrok('cf_clearance=CLEAR; _ga=GA1');
     assert.equal(d.ok, false);

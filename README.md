@@ -5,7 +5,7 @@
 | 数据源 | 展示 | 取数方式 |
 | --- | --- | --- |
 | DeepSeek | 充值余额(CNY)、累计消费、当日消费、当日 API 请求数、当日 Tokens、平均缓存命中率（+7 日趋势） | **用浏览器登录**（真实 Chrome / Edge）→ 读取控制台 token → 控制台内部 JSON 接口（纯 HTTP）；余额可用官方 API Key 兜底 |
-| Grok | 套餐名/状态（Premium / Canceling）、每周包含用量 %（分项 Grok Bot / Cursor）、重置日期、套餐结束日期 | **用浏览器登录**（真实 Chrome / Edge，绕开 Cloudflare 人机验证）→ 读取 Cookie → 后台无头 Chrome / Edge 打开 grok.com/dashboard（DOM + 页内 `/rest/*` 双策略） |
+| Grok | 套餐名/状态（Premium / Canceling）、每周包含用量 %（分项 Grok Bot / Cursor）、重置日期、套餐结束日期 | **推荐：在普通 Edge 里登录 grok.com，把 `sso`（及 `cf_clearance`）粘贴进应用**（可选：“用浏览器登录”，可能仍被 Cloudflare 拦截）→ 后台无头 Chrome / Edge 打开 grok.com/dashboard（DOM + 页内 `/rest/*` 双策略） |
 
 Electron 45 + TypeScript + React 19 + framer-motion。UI 中文为主（内置 en）。每个 provider 都有 mock 模式。Provider 是插件式的（`src/main/providers/*.ts` 实现 `Provider` 后在 `providers/index.ts` 注册），以后要加别的额度来源可以直接加。
 
@@ -83,10 +83,12 @@ gh repo create quotaglass --public --source . --remote origin --push   # 需要�
 
 **问题**：grok.com 在 Cloudflare 后面。应用内嵌的 Electron 窗口会被 Cloudflare 的“Verifying you are human”卡住（一直转圈或反复验证，见 `media/quotaglass/refs/ref-grok-cloudflare-block.png`），登不进去。DeepSeek 控制台没有这个问题（已有用户实测内嵌窗口登录成功）。
 
-**做法**：登录改在**你电脑上真实的 Chrome / Edge** 里完成，人机验证由真实浏览器通过：
+> **Grok 推荐做法（粘贴 Cookie）**：Cloudflare 对“由程序启动、带调试端口的浏览器”不一定放行（实测有用户看到 “Sorry, you have been blocked”）。最稳的是：用**普通的 Edge**（不经过本应用）打开 grok.com 并登录 → F12 → 应用（Application）→ Cookie → `https://grok.com` → 复制 `sso` 的值（有 `cf_clearance` 也复制）→ 设置 → Grok → 粘贴（每行 `sso=值`，或只粘贴 sso 的值；用“复制为 cURL”还能连同 User-Agent 一起保存）。下面的“用浏览器登录”是**可选尝试**，可能仍被 Cloudflare 拦截。
+
+**可选做法**：登录改在**你电脑上真实的 Chrome / Edge** 里完成，人机验证由真实浏览器通过：
 
 1. 点 **“用浏览器登录”**（首页卡片、或 设置 → DeepSeek / Grok 区块）。
-2. 应用按 Edge → Chrome → Brave 的顺序找已安装的浏览器（设置里可手填 `chrome.exe` / `msedge.exe` 路径），**自己启动它**：独立的**持久用户目录**（`<应用数据目录>\browser-profiles\grok|deepseek`，登录用的 Cookie 与历史会保留，“退出登录”时删除；加 `--disable-blink-features=AutomationControlled` 以免页面看到 `navigator.webdriver=true`）+ `--remote-debugging-port=0`（仅本机回环、端口随机、只在这个窗口存活期间存在），直接打开 grok.com / platform.deepseek.com 的登录页。你什么都不用手动配置。
+2. 应用按 Edge → Chrome → Brave 的顺序找已安装的浏览器（设置里可手填 `chrome.exe` / `msedge.exe` 路径），**自己启动它**：独立的**持久用户目录**（`<应用数据目录>\browser-profiles\grok|deepseek`，登录用的 Cookie 与历史会保留，“退出登录”时删除；**不加**任何隐藏自动化的参数，实测 `--disable-blink-features=AutomationControlled` 会让 Edge 弹出“不受支持的命令行标志”黄条，并让 Cloudflare 直接拦截）+ `--remote-debugging-port=0`（仅本机回环、端口随机、只在这个窗口存活期间存在），直接打开 grok.com / platform.deepseek.com 的登录页。你什么都不用手动配置。
 3. 你在那个窗口里登录、通过人机验证。应用通过 Chrome DevTools Protocol 轮询：
    * **DeepSeek**：读该页 `localStorage.userToken`；
    * **Grok**：读浏览器的 Cookie（`Storage.getCookies`，**包含 HttpOnly** 的 `sso`、`cf_clearance`）和真实的 User-Agent（`Browser.getVersion`）。
@@ -111,7 +113,7 @@ gh repo create quotaglass --public --source . --remote origin --push   # 需要�
 
 | 服务 | 复制什么 | 识别 |
 | --- | --- | --- |
-| Grok | 打开 grok.com/dashboard → F12 → 网络（Network）→ 刷新 → 右键第一条 dashboard 请求 → 复制 → **复制为 cURL**（也可只粘贴 `Cookie:` 请求头，或 Cookie 导出的 JSON） | 需包含 `sso`；若有 `cf_clearance` 与 `user-agent` 会一并保存（提示“含 Cloudflare 验证”） |
+| Grok（推荐） | 普通 Edge 登录 grok.com → F12 → 应用 → Cookie → 复制 `sso`（及 `cf_clearance`）的值，每行 `sso=值`；或：打开 grok.com/dashboard → F12 → 网络（Network）→ 刷新 → 右键第一条 dashboard 请求 → 复制 → **复制为 cURL**（也可只粘贴 `Cookie:` 请求头，或 Cookie 导出的 JSON） | 需包含 `sso`；若有 `cf_clearance` 与 `user-agent` 会一并保存（提示“含 Cloudflare 验证”） |
 | DeepSeek | F12 → 应用（Application）→ 本地存储 → platform.deepseek.com → `userToken` 的值（或带 `Authorization: Bearer …` 的请求） | 只显示长度和末 4 位，不回显 |
 
 | 粘贴后自动识别 | 没找到 Chrome / Edge 时 | 会话过期时 |
@@ -250,7 +252,7 @@ Windows NSIS 安装包已用本版代码（含浏览器登录）在 Linux + wine
 
 ## Grok
 
-设置 → Grok → **用浏览器登录**，在弹出的 Chrome / Edge 里登录 grok.com（可用 X 账号）并通过 Cloudflare 验证；不需要 Management Key。
+设置 → Grok → **推荐粘贴 Cookie**：在普通 Edge 里登录 grok.com，复制 `sso`（及 `cf_clearance`）粘贴到应用；也可以试 **用浏览器登录**（可选，可能被 Cloudflare 拦截）。不需要 Management Key。
 
 * 保存 grok.com 的 Cookie jar 与登录时的 User-Agent（`safeStorage` 加密）。刷新时启动**无头 Chrome / Edge**（找不到浏览器才用隐藏 Electron 窗口），注入 Cookie、设置同一个 UA，加载 `https://grok.com/dashboard`：
   1. **DOM 策略**：解析页面文本（套餐名、状态、`Weekly included usage xx%`、分项、重置/结束日期）；
