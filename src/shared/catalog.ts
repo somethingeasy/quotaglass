@@ -84,7 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showInTaskbar: false,
   material: 'auto',
   autoLaunch: false,
-  refreshMinutes: 10,
+  refreshMinutes: 120,
   glass: 55,
   display: defaultDisplay(),
   alerts: DEFAULT_ALERTS,
