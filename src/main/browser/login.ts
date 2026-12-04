@@ -1,10 +1,13 @@
-import { Browser } from './cdp';
+import path from 'node:path';
+import { Browser, rmProfile } from './cdp';
 import type { Probed } from './session';
 
 export interface BrowserLoginSpec {
   exe: string;
   url: string;
   extraArgs?: string[];
+  /** persistent profile for the sign-in window, so cookies and history survive between sign-ins */
+  userDataDir?: string;
   probe(b: Browser): Promise<Probed | null>;
   pollMs?: number;
   timeoutMs?: number;
@@ -26,10 +29,21 @@ export interface LoginHandle {
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** One profile per service under the app data folder, so the two sign-ins never fight over a profile lock. */
+export function loginProfileDir(userData: string, id: string): string {
+  return path.join(userData, 'browser-profiles', id);
+}
+
+/** Deletes the saved sign-in profile (cookies, history) of one service; used on sign-out. */
+export function removeLoginProfile(userData: string, id: string): Promise<void> {
+  return rmProfile(loginProfileDir(userData, id));
+}
+
 /**
- * Opens the sign-in page in a real Edge (or Chrome) window with its own temporary profile and polls it over CDP
- * until the session shows up. The user does the sign-in (and any Cloudflare check) in that window; the window
- * is closed as soon as the secret has been read, and the profile directory is deleted.
+ * Opens the sign-in page in a real Edge (or Chrome) window and polls it over CDP until the session shows up.
+ * With `userDataDir` the window uses that persistent profile (kept between sign-ins, removed on sign-out);
+ * without it a temporary profile is used and deleted. The user does the sign-in (and any Cloudflare check) in
+ * that window; the window is closed as soon as the secret has been read.
  */
 export function loginWithBrowser(spec: BrowserLoginSpec): { handle: LoginHandle; done: Promise<BrowserLoginResult> } {
   let cancelled = false;
@@ -44,7 +58,7 @@ export function loginWithBrowser(spec: BrowserLoginSpec): { handle: LoginHandle;
   const done = (async (): Promise<BrowserLoginResult> => {
     let b: Browser;
     try {
-      b = await Browser.launch({ exe: spec.exe, url: spec.url, extraArgs: spec.extraArgs });
+      b = await Browser.launch({ exe: spec.exe, url: spec.url, extraArgs: spec.extraArgs, userDataDir: spec.userDataDir, hideAutomation: true });
     } catch (e) {
       return { ok: false, message: `start-failed: ${(e as Error).message}` };
     }

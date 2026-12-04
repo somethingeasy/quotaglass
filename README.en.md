@@ -20,7 +20,7 @@ If the build fails with `Cannot create symbolic link`, run PowerShell as Adminis
 
 Grok sits behind Cloudflare, and Cloudflare's "Verifying you are human" check never completes inside an Electron window, so sign-in happens in your **real Chrome / Edge**:
 
-1. Click **Sign in with browser** (home card or Settings). The app finds Edge first, then Chrome, then Brave (or the path you set), and starts it itself with a **temporary profile** and `--remote-debugging-port=0` (loopback only), opening the grok.com or platform.deepseek.com sign-in page.
+1. Click **Sign in with browser** (home card or Settings). The app finds Edge first, then Chrome, then Brave (or the path you set), and starts it itself with a **persistent profile** under the app data folder (`browser-profiles/<service>`, kept between sign-ins, deleted on sign-out) with `--disable-blink-features=AutomationControlled` and `--remote-debugging-port=0` (loopback only), opening the grok.com or platform.deepseek.com sign-in page.
 2. You sign in and pass any verification in that window. The app polls it over the Chrome DevTools Protocol: **DeepSeek** reads `localStorage.userToken`; **Grok** reads the cookies (including HttpOnly `sso` / `cf_clearance`) and the real user agent.
 3. As soon as the session appears the window is closed and the profile deleted. Token / cookies / user agent are stored encrypted with `safeStorage` (DPAPI on Windows). Status: signed out, signing in, signed in, **session expired, sign in again**.
 
@@ -28,7 +28,7 @@ Grok sits behind Cloudflare, and Cloudflare's "Verifying you are human" check ne
 * **Grok** data: a headless copy of the same Chrome / Edge opens `grok.com/dashboard` with the saved cookies and user agent (DOM parsing plus in-page `/rest/*` calls). If Cloudflare challenges it again, the card says the session expired and you sign in again. Keep the grok.com UI language on English.
 * **No Chrome / Edge?** Settings says so clearly. Alternatives: copy from your browser and paste (cURL / Cookie header / token, recognised live), or the embedded window as a last resort, labelled as possibly blocked by Cloudflare.
 
-Limits: the temporary profile cannot reuse the logins of your everyday browser profile (Chrome 136+ ignores the debugging port on the default profile), and whether headless refresh stays unchallenged on the real grok.com is **unverified**.
+Limits: the dedicated profile cannot reuse the logins of your everyday browser profile (Chrome 136+ ignores the debugging port on the default profile), and whether headless refresh stays unchallenged on the real grok.com is **unverified**.
 
 These are **unofficial, internal web endpoints** and may change at any time; errors are classified (`auth`, `parse`, `network`, ...) so a site change shows up as "parse failed" rather than wrong numbers.
 

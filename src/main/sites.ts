@@ -5,12 +5,13 @@
  */
 export interface Sites {
   deepseek: { signInUrl: string; host: RegExp };
-  grok: { signInUrl: string; dashboardUrl: string; host: RegExp };
+  /** browserLoginUrl: what the external browser opens; the real site starts at the home page so Grok runs its own sign-in redirect */
+  grok: { signInUrl: string; browserLoginUrl: string; dashboardUrl: string; host: RegExp };
 }
 
 const REAL: Sites = {
   deepseek: { signInUrl: 'https://platform.deepseek.com/sign_in', host: /(^|\.)deepseek\.com$/ },
-  grok: { signInUrl: 'https://grok.com/sign-in', dashboardUrl: 'https://grok.com/dashboard', host: /(^|\.)(grok\.com|x\.ai)$/ },
+  grok: { signInUrl: 'https://grok.com/sign-in', browserLoginUrl: 'https://grok.com/', dashboardUrl: 'https://grok.com/dashboard', host: /(^|\.)(grok\.com|x\.ai)$/ },
 };
 
 export function sites(env: NodeJS.ProcessEnv = process.env): Sites {
@@ -20,7 +21,7 @@ export function sites(env: NodeJS.ProcessEnv = process.env): Sites {
   const host = /^(127\.0\.0\.1|localhost)$/;
   return {
     deepseek: { signInUrl: `${base}/deepseek/sign_in`, host },
-    grok: { signInUrl: `${base}/grok/sign-in`, dashboardUrl: `${base}/grok/dashboard`, host },
+    grok: { signInUrl: `${base}/grok/sign-in`, browserLoginUrl: `${base}/grok/sign-in`, dashboardUrl: `${base}/grok/dashboard`, host },
   };
 }
 

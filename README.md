@@ -86,11 +86,11 @@ gh repo create quotaglass --public --source . --remote origin --push   # 需要�
 **做法**：登录改在**你电脑上真实的 Chrome / Edge** 里完成，人机验证由真实浏览器通过：
 
 1. 点 **“用浏览器登录”**（首页卡片、或 设置 → DeepSeek / Grok 区块）。
-2. 应用按 Edge → Chrome → Brave 的顺序找已安装的浏览器（设置里可手填 `chrome.exe` / `msedge.exe` 路径），**自己启动它**：独立的**临时用户目录**（`--user-data-dir=%TEMP%\quotaglass-profile-…`）+ `--remote-debugging-port=0`（仅本机回环、端口随机、只在这个窗口存活期间存在），直接打开 grok.com / platform.deepseek.com 的登录页。你什么都不用手动配置。
+2. 应用按 Edge → Chrome → Brave 的顺序找已安装的浏览器（设置里可手填 `chrome.exe` / `msedge.exe` 路径），**自己启动它**：独立的**持久用户目录**（`<应用数据目录>\browser-profiles\grok|deepseek`，登录用的 Cookie 与历史会保留，“退出登录”时删除；加 `--disable-blink-features=AutomationControlled` 以免页面看到 `navigator.webdriver=true`）+ `--remote-debugging-port=0`（仅本机回环、端口随机、只在这个窗口存活期间存在），直接打开 grok.com / platform.deepseek.com 的登录页。你什么都不用手动配置。
 3. 你在那个窗口里登录、通过人机验证。应用通过 Chrome DevTools Protocol 轮询：
    * **DeepSeek**：读该页 `localStorage.userToken`；
    * **Grok**：读浏览器的 Cookie（`Storage.getCookies`，**包含 HttpOnly** 的 `sso`、`cf_clearance`）和真实的 User-Agent（`Browser.getVersion`）。
-4. 一读到登录态，应用就**关闭那个浏览器窗口并删除临时目录**；Token / Cookie / UA 用 `safeStorage`（Windows DPAPI）加密保存。设置页状态：**未登录 → 登录中… → 已登录**；之后如果 Cloudflare 或服务端不再认这个会话，显示 **会话已过期，需重新登录**（点同一个按钮即可）。
+4. 一读到登录态，应用就**关闭那个浏览器窗口**（用户目录保留，退出登录时删除）；Token / Cookie / UA 用 `safeStorage`（Windows DPAPI）加密保存。设置页状态：**未登录 → 登录中… → 已登录**；之后如果 Cloudflare 或服务端不再认这个会话，显示 **会话已过期，需重新登录**（点同一个按钮即可）。
 
 | 登录中（真实 Chrome 由应用启动） | 设置页：登录区块 |
 | --- | --- |
@@ -241,8 +241,8 @@ Windows NSIS 安装包已用本版代码（含浏览器登录）在 Linux + wine
 
 官方 `GET https://api.deepseek.com/user/balance` 只返回余额；用量/消费/缓存命中率只存在于 platform.deepseek.com 控制台，所以走网页登录：
 
-1. 设置 → DeepSeek → **用浏览器登录**：应用启动你的 Chrome / Edge（独立临时目录），打开 platform.deepseek.com 登录页，你在里面登录。
-2. 检测到页面 `localStorage.userToken` 后浏览器自动关闭、临时目录删除。**只保存 bearer token**（`safeStorage` 加密）。刷新只用 HTTPS 请求，不再需要浏览器。
+1. 设置 → DeepSeek → **用浏览器登录**：应用启动你的 Chrome / Edge（独立持久目录），打开 platform.deepseek.com 登录页，你在里面登录。
+2. 检测到页面 `localStorage.userToken` 后浏览器自动关闭。**只保存 bearer token**（`safeStorage` 加密）。刷新只用 HTTPS 请求，不再需要浏览器。
 3. 每次刷新用该 token 请求控制台 JSON：`get_user_summary`（余额）、`usage/by_api_key/cost|amount`（按 GMT+8 日期的消费、请求数、Tokens、命中/未命中输入 Tokens）。
 4. 缓存命中率 = 命中 / (命中 + 未命中) 输入 Tokens；“当日”按 **GMT+8** 切日；控制台数据约有 **5 分钟延迟**，界面会标注。
 5. 登录失效（业务码 40001/2/3 或 HTTP 401）→ “登录已失效 · 重新登录”；若配了官方 API Key，余额仍显示（带提示）。
@@ -263,7 +263,7 @@ Windows NSIS 安装包已用本版代码（含浏览器登录）在 Linux + wine
 ## 安全与会话
 
 * 密钥/登录态只在**主进程**，通过 `safeStorage` 加密写盘（Windows DPAPI）；渲染进程拿不到明文，界面不回显。
-* 浏览器登录使用独立的临时用户目录与仅本机回环的随机调试端口，窗口一关目录即删；只提取最少必要信息（DeepSeek：token；Grok：Cookie + UA）。“退出登录”会删除密文。粘贴的内容在主进程重新解析后才保存，界面不回显。
+* 浏览器登录使用应用数据目录下独立的持久用户目录（“退出登录”时删除）与仅本机回环的随机调试端口；只提取最少必要信息（DeepSeek：token；Grok：Cookie + UA）。“退出登录”会删除密文。粘贴的内容在主进程重新解析后才保存，界面不回显。
 * Linux 无钥匙串时退化为机器相关密钥的 AES-256-GCM，设置页显示警告（仅影响开发/演示环境）。
 
 ## 维护策略：网页内部接口会变
