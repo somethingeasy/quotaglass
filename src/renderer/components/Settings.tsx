@@ -181,7 +181,39 @@ function WebLogin({ id, state, t, title, help, extra }: { id: 'deepseek' | 'grok
   };
   const kind = expired ? 'bad' : signedIn || open ? 'ok' : undefined;
   const statusKey = open ? 'settings.web.status.progress' : expired ? 'settings.web.status.expired' : signedIn ? 'settings.web.status.in' : 'settings.web.status.out';
-  const name = browser.name ?? 'Chrome / Edge';
+  const name = browser.name ?? 'Edge / Chrome';
+  const pasteFirst = id === 'grok';
+  const pasteBlock = (
+    <>
+      <b className="web-alt-title">{t(pasteFirst ? 'settings.web.alt.paste.recommended' : 'settings.web.alt.paste')}</b>
+      <p className="field-hint pre">{t(`settings.web.alt.guide.${id}`)}</p>
+      <div className="state-actions">
+        <button className="chip-btn" onClick={() => void api().openLoginPage(id)}>
+          {t('settings.web.alt.openPage')}
+        </button>
+      </div>
+      <textarea
+        className="input paste-box"
+        value={paste}
+        spellCheck={false}
+        placeholder={t(pasteFirst ? 'settings.web.alt.placeholder.grok' : 'settings.web.alt.placeholder')}
+        onChange={(e) => {
+          setPaste(e.target.value);
+          setImported(false);
+        }}
+      />
+      {detected && detected.key !== 'import.err.empty' && (
+        <p className="field-hint" data-kind={detected.ok ? 'ok' : 'bad'}>
+          {t(detected.key, { n: detected.count ?? 0, tail: detected.tail ?? '', clearance: detected.hasClearance ? t('import.clearance') : '' })}
+        </p>
+      )}
+      <div className="state-actions">
+        <button className="chip-btn primary" disabled={!detected?.ok} onClick={() => void doImport()}>
+          {t('settings.web.alt.import')}
+        </button>
+      </div>
+    </>
+  );
   return (
     <div className="web-login">
       <div className="web-login-head">
@@ -193,6 +225,9 @@ function WebLogin({ id, state, t, title, help, extra }: { id: 'deepseek' | 'grok
       </div>
       <p className="field-hint">{help}</p>
       {extra && <p className="field-hint">{extra}</p>}
+      {pasteFirst && <div className="web-alt-body">{pasteBlock}</div>}
+      {pasteFirst && <b className="web-alt-title">{t('settings.web.cdp.title')}</b>}
+      {pasteFirst && <p className="field-hint">{t('settings.web.cdp.note')}</p>}
       {!browser.found && <p className="field-hint warn">{t('settings.web.noBrowser')}</p>}
       {browser.found && !open && <p className="field-hint">{t('settings.web.using', { name })}</p>}
       {open && state.webLoginMethod === 'browser' && <p className="field-hint">{t('settings.web.progress', { name })}</p>}
@@ -208,7 +243,7 @@ function WebLogin({ id, state, t, title, help, extra }: { id: 'deepseek' | 'grok
           </>
         ) : (
           <>
-            <button className="chip-btn primary" disabled={!browser.found || busyElsewhere} onClick={() => void login('browser')}>
+            <button className={pasteFirst ? 'chip-btn' : 'chip-btn primary'} disabled={!browser.found || busyElsewhere} onClick={() => void login('browser')}>
               <IconLogin />
               {t(signedIn ? 'settings.web.relogin' : 'settings.web.login')}
             </button>
@@ -223,36 +258,10 @@ function WebLogin({ id, state, t, title, help, extra }: { id: 'deepseek' | 'grok
       {failed && <p className="field-hint bad">{t('settings.web.failed', { msg: failed })}</p>}
       {imported && !failed && !expired && <p className="field-hint" data-kind="ok">{t('settings.web.imported')}</p>}
 
-      <details className="web-alt" open={!browser.found || undefined}>
+      <details className="web-alt" open={(!pasteFirst && !browser.found) || undefined}>
         <summary>{t('settings.web.alt')}</summary>
         <div className="web-alt-body">
-          <b className="web-alt-title">{t('settings.web.alt.paste')}</b>
-          <p className="field-hint pre">{t(`settings.web.alt.guide.${id}`)}</p>
-          <div className="state-actions">
-            <button className="chip-btn" onClick={() => void api().openLoginPage(id)}>
-              {t('settings.web.alt.openPage')}
-            </button>
-          </div>
-          <textarea
-            className="input paste-box"
-            value={paste}
-            spellCheck={false}
-            placeholder={t('settings.web.alt.placeholder')}
-            onChange={(e) => {
-              setPaste(e.target.value);
-              setImported(false);
-            }}
-          />
-          {detected && detected.key !== 'import.err.empty' && (
-            <p className="field-hint" data-kind={detected.ok ? 'ok' : 'bad'}>
-              {t(detected.key, { n: detected.count ?? 0, tail: detected.tail ?? '', clearance: detected.hasClearance ? t('import.clearance') : '' })}
-            </p>
-          )}
-          <div className="state-actions">
-            <button className="chip-btn primary" disabled={!detected?.ok} onClick={() => void doImport()}>
-              {t('settings.web.alt.import')}
-            </button>
-          </div>
+          {!pasteFirst && pasteBlock}
           <b className="web-alt-title">{t('settings.web.alt.embedded')}</b>
           <p className="field-hint warn">{t('settings.web.alt.embedded.warn')}</p>
           <div className="state-actions">
@@ -269,7 +278,7 @@ function WebLogin({ id, state, t, title, help, extra }: { id: 'deepseek' | 'grok
 function BrowserLine({ state, t }: { state: AppState; t: TFn }) {
   return (
     <Field label={t('settings.web.browserPath')} hint={state.browser.found ? `${t('settings.web.browserFound', { name: state.browser.name ?? '' })} · ${t('settings.web.browserPath.hint')}` : t('settings.web.browserPath.hint')}>
-      <TextOption value={state.settings.browserPath} placeholder={state.browser.path ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'} onCommit={(browserPath) => void api().saveSettings({ browserPath })} />
+      <TextOption value={state.settings.browserPath} placeholder={state.browser.path ?? 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'} onCommit={(browserPath) => void api().saveSettings({ browserPath })} />
     </Field>
   );
 }

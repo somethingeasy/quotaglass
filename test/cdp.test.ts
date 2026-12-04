@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { after, describe, it } from 'node:test';
 // @ts-expect-error plain ESM helper without types
 import { startFakeSite } from '../scripts/fake-site.mjs';
-import { Browser, closeAllBrowsers } from '../src/main/browser/cdp';
+import { Browser, closeAllBrowsers, launchArgs } from '../src/main/browser/cdp';
 import { findBrowser } from '../src/main/browser/locate';
-import { loginWithBrowser } from '../src/main/browser/login';
+import { loginProfileDir, loginWithBrowser, removeLoginProfile } from '../src/main/browser/login';
 import { grokDashboardViaBrowser, probeDeepSeek, probeGrok } from '../src/main/browser/session';
 import { sites, type Sites } from '../src/main/sites';
 
@@ -34,6 +36,40 @@ describe('real browser over CDP, against the local stand-in site', { skip }, () 
 
   it('sites() only honours the fake site when test hooks are on', () => {
     assert.match(sites({ QG_FAKE_SITE: 'http://127.0.0.1:1' } as NodeJS.ProcessEnv).grok.signInUrl, /^https:\/\/grok\.com/);
+  });
+
+  it('the real Grok sign-in opens the home page (Grok adds its own sign-in redirect), not a webview URL', () => {
+    const g = sites({} as NodeJS.ProcessEnv).grok;
+    assert.equal(g.browserLoginUrl, 'https://grok.com/');
+    assert.doesNotMatch(g.browserLoginUrl, /mwbv/);
+  });
+
+  it('the login window is launched without any flag that hides automation', () => {
+    for (const platform of ['win32', 'linux', 'darwin'] as const) {
+      const args = launchArgs({ exe: 'x', url: 'https://grok.com/' }, 'P', platform);
+      assert.ok(args.includes('--user-data-dir=P') && args.includes('--remote-debugging-port=0'));
+      assert.equal(args.at(-1), 'https://grok.com/');
+      assert.equal(args.some((a) => /AutomationControlled|enable-automation|disable-blink-features|--headless/.test(a)), false);
+      assert.equal(args.includes('--use-mock-keychain'), platform !== 'win32');
+    }
+  });
+
+  it('a persistent profile keeps its cookies between launches and is removed on sign-out', async () => {
+    const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'qg-userdata-'));
+    const dir = loginProfileDir(userData, 'grok');
+    assert.equal(dir, path.join(userData, 'browser-profiles', 'grok'));
+    const cookie = { name: 'persist', value: 'yes', domain: '127.0.0.1', path: '/', expires: Math.floor(Date.now() / 1000) + 3600 };
+    const first = await Browser.launch({ exe: found!.path, headless: true, extraArgs, userDataDir: dir });
+    await first.setCookies([cookie]);
+    await first.close();
+    assert.ok(fs.existsSync(dir), 'profile is kept after close');
+    assert.equal(fs.existsSync(path.join(dir, 'DevToolsActivePort')), false);
+    const second = await Browser.launch({ exe: found!.path, headless: true, extraArgs, userDataDir: dir });
+    assert.ok((await second.cookies()).some((c) => c.name === 'persist' && c.value === 'yes'));
+    await second.close();
+    await removeLoginProfile(userData, 'grok');
+    assert.equal(fs.existsSync(dir), false);
+    fs.rmSync(userData, { recursive: true, force: true });
   });
 
   it('launches with a temporary profile, reads the real user agent and removes the profile on close', async () => {

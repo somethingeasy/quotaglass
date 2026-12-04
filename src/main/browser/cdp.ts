@@ -41,6 +41,8 @@ export interface LaunchOptions {
   headless?: boolean;
   extraArgs?: string[];
   startupTimeoutMs?: number;
+  /** Reuse this profile directory (created if missing) and keep it after close. Without it a throw-away profile is used and deleted. */
+  userDataDir?: string;
 }
 
 export interface TargetInfo {
@@ -169,6 +171,28 @@ export class Page {
   }
 }
 
+/**
+ * Command line for a debuggable browser. Keep this list short: Chromium shows a yellow "unsupported command-line
+ * flag" banner for some switches, and Cloudflare treats browsers that hide automation (for example
+ * `--disable-blink-features=AutomationControlled`) as hostile, so nothing here tries to disguise the browser.
+ */
+export function launchArgs(opts: LaunchOptions, profileDir: string, platform: NodeJS.Platform = process.platform): string[] {
+  return [
+    `--user-data-dir=${profileDir}`,
+    '--remote-debugging-port=0',
+    '--remote-allow-origins=*',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-sync',
+    '--disable-default-apps',
+    // credential-store switches only matter off Windows (Linux keyring / macOS keychain prompts)
+    ...(platform === 'win32' ? [] : ['--password-store=basic', '--use-mock-keychain']),
+    ...(opts.headless ? ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio'] : ['--window-size=1000,820']),
+    ...(opts.extraArgs ?? []),
+    opts.url ?? 'about:blank',
+  ];
+}
+
 export class Browser {
   private pages = new Map<string, Page>();
   closedByUser = false;
@@ -177,6 +201,7 @@ export class Browser {
     private sock: Socket,
     private child: ChildProcess,
     readonly profileDir: string,
+    readonly persistent = false,
   ) {
     live.add(this);
     sock.onClose = () => {
@@ -191,21 +216,15 @@ export class Browser {
   }
 
   static async launch(opts: LaunchOptions): Promise<Browser> {
-    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quotaglass-profile-'));
-    const args = [
-      `--user-data-dir=${profileDir}`,
-      '--remote-debugging-port=0',
-      '--remote-allow-origins=*',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-sync',
-      '--disable-default-apps',
-      '--password-store=basic',
-      '--use-mock-keychain',
-      ...(opts.headless ? ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio'] : ['--window-size=1000,820']),
-      ...(opts.extraArgs ?? []),
-      opts.url ?? 'about:blank',
-    ];
+    const persistent = !!opts.userDataDir;
+    const profileDir = opts.userDataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'quotaglass-profile-'));
+    if (persistent) {
+      fs.mkdirSync(profileDir, { recursive: true });
+      // a leftover port file from an earlier run would point at a browser that no longer exists
+      fs.rmSync(path.join(profileDir, 'DevToolsActivePort'), { force: true });
+    }
+    const dropProfile = () => (persistent ? Promise.resolve() : rmProfile(profileDir));
+    const args = launchArgs(opts, profileDir);
     const child = spawn(opts.exe, args, { stdio: 'ignore', windowsHide: !!opts.headless });
     let spawnError: Error | null = null;
     child.on('error', (e) => (spawnError = e));
@@ -229,15 +248,21 @@ export class Browser {
     }
     if (!endpoint) {
       child.kill();
-      await rmProfile(profileDir);
-      throw new Error(spawnError ? `cannot start the browser: ${(spawnError as Error).message}` : 'the browser did not open its debugging port');
+      await dropProfile();
+      throw new Error(
+        spawnError
+          ? `cannot start the browser: ${(spawnError as Error).message}`
+          : persistent
+            ? 'the browser did not open its debugging port (is another window using the sign-in profile? close it and retry)'
+            : 'the browser did not open its debugging port',
+      );
     }
     try {
       const sock = await Socket.connect(endpoint, 8000);
-      return new Browser(sock, child, profileDir);
+      return new Browser(sock, child, profileDir, persistent);
     } catch (e) {
       child.kill();
-      await rmProfile(profileDir);
+      await dropProfile();
       throw e;
     }
   }
@@ -286,7 +311,8 @@ export class Browser {
     const exited = await waitExit(this.child, 5000);
     if (!exited) this.child.kill();
     await waitExit(this.child, 3000);
-    await rmProfile(this.profileDir);
+    if (this.persistent) fs.rmSync(path.join(this.profileDir, 'DevToolsActivePort'), { force: true });
+    else await rmProfile(this.profileDir);
   }
 }
 
@@ -301,7 +327,7 @@ function waitExit(child: ChildProcess, ms: number): Promise<boolean> {
   });
 }
 
-async function rmProfile(dir: string) {
+export async function rmProfile(dir: string) {
   for (let i = 0; i < 6; i++) {
     try {
       fs.rmSync(dir, { recursive: true, force: true });

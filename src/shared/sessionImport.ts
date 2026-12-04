@@ -53,7 +53,7 @@ function cookieFromCurl(text: string): string | undefined {
 
 function parseCookieHeader(header: string): { name: string; value: string }[] {
   const out: { name: string; value: string }[] = [];
-  for (const part of header.split(/;\s*/)) {
+  for (const part of header.split(/;\s*|\n+/)) {
     const i = part.indexOf('=');
     if (i <= 0) continue;
     const name = part.slice(0, i).trim();
@@ -91,6 +91,8 @@ function fromJsonArray(text: string): StoredCookie[] | null {
   return out;
 }
 
+const JWT_RE = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+
 export function detectGrok(text: string): ImportDetection {
   const raw = text.trim();
   if (!raw) return { ok: false, key: 'import.err.empty' };
@@ -104,7 +106,11 @@ export function detectGrok(text: string): ImportDetection {
       const line = /^\s*(?:-H\s+["']?)?cookie\s*:\s*(.+)$/im.exec(t);
       header = line ? unquote(line[1]) : undefined;
     }
-    if (!header && !/^\s*curl\b/i.test(t)) header = unquote(t.split('\n').join(' '));
+    if (!header && !/^\s*curl\b/i.test(t)) {
+      const bare = unquote(t.trim());
+      // the sso cookie is a JWT; a lone one pasted from DevTools → Application → Cookies is taken as that cookie
+      header = JWT_RE.test(bare) ? `sso=${bare}` : unquote(t.split('\n').map((l) => l.trim()).filter(Boolean).join('; '));
+    }
     if (!header) return { ok: false, key: 'import.err.format' };
     const pairs = parseCookieHeader(header);
     if (pairs.length === 0) return { ok: false, key: 'import.err.format' };

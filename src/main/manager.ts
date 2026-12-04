@@ -23,7 +23,7 @@ import { ProviderFailure } from './providers/types';
 import { AlertTrackStore, History, SecretStore, loadSettings, saveSettings, secureBackend } from './store';
 import { activeLoginOpen, finishActiveLogin, loginDeepSeek, loginGrok, createWebBridge } from './web';
 import { findBrowser, type BrowserInfo } from './browser/locate';
-import { loginWithBrowser, type LoginHandle } from './browser/login';
+import { loginProfileDir, loginWithBrowser, removeLoginProfile, type LoginHandle } from './browser/login';
 import { probeDeepSeek, probeGrok } from './browser/session';
 import { sites } from './sites';
 import { chromeUserAgent } from './ua';
@@ -196,8 +196,9 @@ export class Manager {
       const extraArgs = process.env.QG_TEST_HOOKS === '1' && process.env.QG_BROWSER_ARGS ? process.env.QG_BROWSER_ARGS.split(' ').filter(Boolean) : [];
       const { handle, done } = loginWithBrowser({
         exe: br.path,
-        url: id === 'deepseek' ? site.deepseek.signInUrl : site.grok.signInUrl,
+        url: id === 'deepseek' ? site.deepseek.signInUrl : site.grok.browserLoginUrl,
         extraArgs,
+        userDataDir: loginProfileDir(app.getPath('userData'), id),
         probe: (b) => (id === 'deepseek' ? probeDeepSeek(b, site) : probeGrok(b, site)),
       });
       this.loginHandle = handle;
@@ -266,6 +267,7 @@ export class Manager {
   }
 
   webLogout(id: ProviderId) {
+    if (id === 'deepseek' || id === 'grok') void removeLoginProfile(app.getPath('userData'), id);
     if (id === 'deepseek') this.setSecret('deepseek.platformToken', null);
     if (id === 'grok') {
       this.secrets.set('grok.userAgent', null);
